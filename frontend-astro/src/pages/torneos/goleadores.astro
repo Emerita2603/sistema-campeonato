@@ -1,0 +1,107 @@
+---
+import Layout from "../../layouts/Layout.astro";
+
+const tournamentId = Astro.url.searchParams.get("id");
+---
+
+<Layout title="Ranking de Goleadores">
+  <main class="mx-auto max-w-5xl px-6 py-10">
+    <a href={`/torneos/ver?id=${tournamentId}`} class="text-sm text-indigo-600">
+      ← Volver al torneo
+    </a>
+
+    <h1 class="mt-4 text-3xl font-bold text-slate-900">
+      Ranking de goleadores
+    </h1>
+
+    <p class="mt-2 text-slate-500">
+      Jugadores con más goles registrados en el torneo.
+    </p>
+
+    <section class="mt-8 overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <div id="scorers-content" class="p-12 text-center text-slate-500">
+        Cargando goleadores...
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<script>
+  const API_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:3000";
+  const params = new URLSearchParams(window.location.search);
+  const tournamentId = params.get("id");
+  const container = document.getElementById("scorers-content");
+
+  async function loadScorers() {
+    if (!container) return;
+
+    if (!tournamentId) {
+      container.textContent = "Falta el ID del torneo.";
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/tournaments/${tournamentId}/top-scorers`,
+      );
+
+      if (!response.ok) {
+        container.textContent = "No se pudo cargar el ranking.";
+        return;
+      }
+
+      const scorers = await response.json();
+
+      if (scorers.length === 0) {
+        container.textContent = "Todavía no hay goles registrados.";
+        return;
+      }
+
+      container.className = "p-0";
+
+      container.innerHTML = `
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-left text-slate-600">
+            <tr>
+              <th class="px-5 py-4">#</th>
+              <th class="px-5 py-4">Jugador</th>
+              <th class="px-5 py-4">Equipo</th>
+              <th class="px-5 py-4 text-center">Goles</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${scorers
+              .map((row, index) => {
+                let medal = "";
+                if (index === 0) medal = "🥇";
+                else if (index === 1) medal = "🥈";
+                else if (index === 2) medal = "🥉";
+
+                const playerName = row.player
+                  ? `${row.player.firstName} ${row.player.lastName}`
+                  : "Sin jugador";
+
+                const teamName = row.team?.name ?? "Sin equipo";
+
+                return `
+                  <tr class="border-t">
+                    <td class="px-5 py-4 font-semibold">${index + 1}</td>
+                    <td class="px-5 py-4">${playerName}</td>
+                    <td class="px-5 py-4">${teamName}</td>
+                    <td class="px-5 py-4 text-center font-bold text-indigo-600">
+                      ${medal} ${row.count} ⚽
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      `;
+    } catch (error) {
+      container.textContent = "Error al conectar con el backend.";
+    }
+  }
+
+  loadScorers();
+</script>
